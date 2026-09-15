@@ -10,16 +10,16 @@ set -veuo pipefail
 ## Now, we will merge the HP genotypes with surrounding WGS data from 
 ## TOPMed freeze 9b to create the HP-1000G reference panel
 
-IDS=aux/mutual_1KG.ids
+IDS=aux_files/mutual_1KG.ids
 HP_ALL=genomes/hp.vcf
 HP=genomes/hp_filt.vcf.gz
-WGS_1KG=/home/shared_data/samoa/wgs/extracted_freeze_9b/phased/1000G_freeze.9b.chr16.pass_only.phased.bcf
+WGS_1KG=/home/shared_data/samoa/wgs/extracted_freeze_9b/phased/1000G_freeze.9b.chr16.pass_only.phased.bcf # must pull from TOPMed
 WGS_1KG_FILT=genomes/unphased/wgs_1KG_filt.vcf.gz
 WGS_1KG_HP=genomes/unphased/wgs_1KG_HP
 
 ## Download the map from https://alkesgroup.broadinstitute.org/Eagle/downloads/tables/
-MAP=aux/genetic_map_hg38_withX.txt.gz
-RENAME=aux/rename_chr.txt
+MAP=aux_files/genetic_map_hg38_withX.txt.gz
+RENAME=aux_files/rename_chr.txt
 WGS_1KG_HP_phased=genomes/phased/wgs_1KG_HP_phased
 
 ## Filter HP VCF for mutual IDs
