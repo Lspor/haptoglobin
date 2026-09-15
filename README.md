@@ -40,3 +40,6 @@ Freeze 9b WGS for 1000G participants are available through TOPMed.
 
 ### Auxilliary Files
 Pull the hg38 genetic map from [Eagle](https://alkesgroup.broadinstitute.org/Eagle/downloads/tables/) and the [UCSC chr16 fasta file](https://hgdownload.soe.ucsc.edu/goldenPath/hg38/chromosomes/).
+
+## Acknowledgements
+We would like to thank the Samoan participants for their participation in this research and the Samoan government for their support. This research was funded by National Institute of Health grants R01HL093093 (PI McGarvey) and R01HL133040 (PI Minster). Molecular data was created by TOPMed, supported by the NHLBI.
