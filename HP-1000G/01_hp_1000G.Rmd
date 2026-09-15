@@ -95,7 +95,7 @@ data.table::fwrite(var_info, "aux_files/hp_var_info.txt",
 
 Paste variant info with genotypes. Then, I manually added the header below to the file.
 ```{bash, eval = F}
-paste aux/hp_var_info.txt aux/hp_ref_all.geno > genomes/hp_only.vcf
+paste aux_files/hp_var_info.txt aux_files/hp_ref_all.geno > genomes/hp_only.vcf
 ```
 
 Header info
