@@ -1,0 +1,207 @@
+---
+title: "01_hp_1000G.Rmd"
+author: "Lauren Spor"
+date: "2025-12-11"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+Goal: Format 1000G Reference Panel to include HP Genotypes
+
+```{r}
+library(magrittr, include.only = c("%>%", "%<>%"))
+library(tidyverse)
+library(stringr)
+```
+
+
+# Pull HP2 Genotype Status
+
+Reference panels downloaded Dec 2025 from: 
+
+Boettger, L., Salem, R., Handsaker, R. et al. Recurring exon deletions in the HP (haptoglobin) gene contribute to lower blood cholesterol levels. Nat Genet 48, 359–366 (2016). https://doi.org/10.1038/ng.3510. The README file in Boettger_ref/ was written by Boettger et al. and included in the file download.
+
+```{bash, eval = F}
+## 1000 Genomes Europeans
+sed -n '1p;/HP2/p' Boettger_ref/Europeans_Omni25_HPstructure.bgl | cut -f2- > aux/hp_ref_eur.bgl
+
+## 1000 Genomes Africans
+sed -n '1p;/HP2/p' Boettger_ref/Africans_Omni25_HPstructure.bgl | cut -f2- > aux/hp_ref_afr.bgl
+
+## Merged 1000 Genomes Genotypes
+cut -f2- aux/hp_ref_afr.bgl | paste aux/hp_ref_eur.bgl - > aux/hp_ref_all.bgl
+```
+
+# Format Data
+We have 373 genotypes.
+```{r}
+# read HP Genotypes
+hp_ref <- data.frame(data.table::fread("aux/hp_ref_all.bgl")) %>% 
+  column_to_rownames(var = "id")
+
+# Merge HP2FS & HP2SS Alleles into HP2 Genotypes
+hp_ref["HP2",] <- hp_ref["HP2FS",] + hp_ref["HP2SS",]
+hp_ref <- hp_ref["HP2",]
+hp_ref[1:10]
+
+# Merge allele 1 & allele 2 into one genotype per participant.
+a1 <- names(hp_ref[, grep("\\.1", names(hp_ref), invert = T)])
+
+## help from chatgpt
+for (id in a1){
+  match <- paste0(id, ".1")
+  hp_ref[[id]] <- paste(hp_ref[[id]], hp_ref[[match]], sep = "/")
+}
+
+hp_ref %<>%
+  select(all_of(a1))
+
+hp_ref[1:10]
+```
+
+```{r, eval = F}
+data.table::fwrite(hp_ref, "aux/hp_ref_all.geno",
+                   col.names = T, sep = "\t")
+```
+
+
+# Create VCF
+Variant info
+```{r}
+var_info <- data.frame(
+  `#CHROM` = "chr16",
+  POS = 72057479,
+  ID = "HP",
+  REF = "HP1",
+  ALT = "HP2",
+  QUAL = ".",
+  FILTER = ".",
+  INFO = "PR",
+  FORMAT = "GT"
+)
+# cannot format "#" instead of "X."
+# need to manually change later
+var_info
+```
+
+```{r, eval = F}
+data.table::fwrite(var_info, "aux/hp_var_info.txt",
+                   col.names = T, sep = "\t")
+# manually edited header after saving for "#" instead of "X."
+```
+
+Paste variant info with genotypes. Then, I manually added the header below to the file.
+```{bash, eval = F}
+paste aux/hp_var_info.txt aux/hp_ref_all.geno > genomes/hp_only.vcf
+```
+
+Header info
+```
+##fileformat=VCFv4.2
+##FILTER=<ID=PASS,Description="All filters passed">
+##fileDate=20251211
+##contig=<ID=chr16,length=72057480>
+##INFO=<ID=PR,Number=0,Type=Flag,Description="Provisional reference allele, may not be based on real reference genome">
+##FORMAT=<ID=GT,Number=1,Type=String,Description="Genotype">
+```
+
+```{bash, eval = F}
+# must do in terminal
+bcftools +fill-tags genomes/hp_only.vcf -Ov -o genomes/hp.vcf \
+    -- -t AF,MAF,AC,NS
+```
+
+Pull allele frequencies for European vs African.
+```{r}
+afr_geno <- hp_ref[grepl("NA18|NA19", names(hp_ref))]
+afr_ids <- names(afr_geno) %>% as.data.frame
+afr_ids
+```
+
+```{r, eval = F}
+data.table::fwrite(afr_ids, "aux/afr_1KG.ids", col.names = F)
+```
+
+Overall panel AF - Must execute in terminal
+```{bash, eval = F}
+bcftools view genomes/hp.vcf -Ou | \
+    bcftools +fill-tags - -- -t AF,MAF,AC,NS | \
+    grep -v "##" | cut -f1-8
+```
+PR;NS=373;AF=0.569705;MAF=0.430295;AC=425
+
+When filtered for participants in the panel: PR;NS=366;AF=0.568306;MAF=0.431694;AC=416;AC_Het=178;AC_Hom=238;AN=732
+
+
+AFR AF - Must execute in terminal
+```{bash, eval = F}
+bcftools view -S aux/afr_1KG.ids genomes/hp.vcf -Ou | \
+    bcftools +fill-tags - -- -t AF,MAF,AC,NS | \
+    grep -v "##" | cut -f1-8
+```
+NS=99;AF=0.409091;MAF=0.409091;AC=81;AN=198
+
+When filtered for participants in the panel: 
+PR;NS=97;AF=0.412371;MAF=0.412371;AC=80;AC_Het=46;AC_Hom=34;AN=194
+
+
+EUR AF
+```{bash, eval = F}
+bcftools view -S ^aux/afr_1KG.ids genomes/hp.vcf -Ou | \
+    bcftools +fill-tags - -- -t AF,MAF,AC,NS | \
+    grep -v "##" | cut -f1-8
+```
+NS=274;AF=0.627737;MAF=0.372263;AC=344;AN=548
+
+When filtered for participants in the panel:
+PR;NS=269;AF=0.624535;MAF=0.375465;AC=336;AC_Het=132;AC_Hom=204;AN=538
+
+# Pull only IDs for which I have other genotypes
+
+## 1000G Freeze 9B 
+1000 Genomes WGS data available through TOPMed.
+```{bash, eval = F}
+bcftools query -l /home/shared_data/samoa/wgs/extracted_freeze_9b/phased/1000G_freeze.9b.chr16.pass_only.phased.bcf > aux/freeze9b.ids
+```
+
+```{r}
+freeze9b <- data.table::fread("aux/freeze9b.ids", header = F)
+dim(freeze9b)
+```
+
+Although we started with 373 HP genotypes, we have 366 in common with our freeze 9b 1000G data.
+```{r}
+mutual_ids <- a1[a1 %in% freeze9b$V1]
+length(mutual_ids)
+```
+```{r, eval = F}
+data.table::fwrite(as.data.frame(mutual_ids),
+                   "aux/mutual_1KG.ids", col.names = F)
+```
+
+```{bash}
+wc -l aux/mutual_1KG.ids
+```
+
+
+# Create reference panel
+Run `02_create_ref_panel.sh` script.
+
+After many iterations of testing, performance does not change if I filter to a 1MB region around the HP gene, but it does drastically reduce computational time. Thus, I use a filter of chr16:71554505-72561055.
+
+Performance is enhanced when I remove monomorphic variants from the reference file (1000 Genomes), and it also decreases computational time.
+
+
+# Impute
+Run `03_impute_wgs.sh` script.
+
+Do not remove monomorphic variants from WGS scaffold - removing them dramatically reduces imputation accuracy.
+
+Run `04_impute_affy_1285.sh` script.
+
+We will impute the same 1,285 Samoans with WGS & array data, using an array scaffold, for comparison before imputing the Samoans with only array data.
+
+
