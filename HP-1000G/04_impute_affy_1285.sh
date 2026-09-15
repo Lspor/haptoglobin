@@ -21,14 +21,14 @@ set -veuo pipefail
 
 CHR=16
 ALL_CHR=/home/jnc35/affy_genotyped_data/hg38/hg38-with-rs373863828/samoa-hg38 # available on dbGaP
-IDS=aux/wgs_1285.ids # created using file from dbGaP 
-REGION=aux/affy_plink_region.txt
+IDS=aux_files/wgs_1285.ids # created using file from dbGaP 
+REGION=aux_files/affy_plink_region.txt
 TARGET=impute/affy_1285/array_1285_hg38_${CHR}
 REF=genomes/phased/wgs_1KG_HP_phased
 HARM=impute/affy_1285/harmonized_1285_hg38_${CHR}
-RENAME=aux/rename_chr_opp.txt
-FASTA=aux/chr${CHR}.fa # download from link above
-MAP=aux/genetic_map_hg38_withX.txt.gz # download from link above
+RENAME=aux_files/rename_chr_opp.txt
+FASTA=aux_files/chr${CHR}.fa # download from link above
+MAP=aux_files/genetic_map_hg38_withX.txt.gz # download from link above
 PHASE=impute/affy_1285/phased_1285_hg38_${CHR}
 IMPUTE=impute/affy_1285/imputed_1285_hg38_${CHR}
 UPDATED=impute/affy_1285/imputed_updated_1285_hg38_${CHR}
