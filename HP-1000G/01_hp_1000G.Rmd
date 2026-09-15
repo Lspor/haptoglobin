@@ -26,20 +26,20 @@ Boettger, L., Salem, R., Handsaker, R. et al. Recurring exon deletions in the HP
 
 ```{bash, eval = F}
 ## 1000 Genomes Europeans
-sed -n '1p;/HP2/p' Boettger_ref/Europeans_Omni25_HPstructure.bgl | cut -f2- > aux/hp_ref_eur.bgl
+sed -n '1p;/HP2/p' Boettger_ref/Europeans_Omni25_HPstructure.bgl | cut -f2- > aux_files/hp_ref_eur.bgl
 
 ## 1000 Genomes Africans
-sed -n '1p;/HP2/p' Boettger_ref/Africans_Omni25_HPstructure.bgl | cut -f2- > aux/hp_ref_afr.bgl
+sed -n '1p;/HP2/p' Boettger_ref/Africans_Omni25_HPstructure.bgl | cut -f2- > aux_files/hp_ref_afr.bgl
 
 ## Merged 1000 Genomes Genotypes
-cut -f2- aux/hp_ref_afr.bgl | paste aux/hp_ref_eur.bgl - > aux/hp_ref_all.bgl
+cut -f2- aux_files/hp_ref_afr.bgl | paste aux_files/hp_ref_eur.bgl - > aux_files/hp_ref_all.bgl
 ```
 
 # Format Data
 We have 373 genotypes.
 ```{r}
 # read HP Genotypes
-hp_ref <- data.frame(data.table::fread("aux/hp_ref_all.bgl")) %>% 
+hp_ref <- data.frame(data.table::fread("aux_files/hp_ref_all.bgl")) %>% 
   column_to_rownames(var = "id")
 
 # Merge HP2FS & HP2SS Alleles into HP2 Genotypes
@@ -63,7 +63,7 @@ hp_ref[1:10]
 ```
 
 ```{r, eval = F}
-data.table::fwrite(hp_ref, "aux/hp_ref_all.geno",
+data.table::fwrite(hp_ref, "aux_files/hp_ref_all.geno",
                    col.names = T, sep = "\t")
 ```
 
@@ -88,7 +88,7 @@ var_info
 ```
 
 ```{r, eval = F}
-data.table::fwrite(var_info, "aux/hp_var_info.txt",
+data.table::fwrite(var_info, "aux_files/hp_var_info.txt",
                    col.names = T, sep = "\t")
 # manually edited header after saving for "#" instead of "X."
 ```
@@ -122,7 +122,7 @@ afr_ids
 ```
 
 ```{r, eval = F}
-data.table::fwrite(afr_ids, "aux/afr_1KG.ids", col.names = F)
+data.table::fwrite(afr_ids, "aux_files/afr_1KG.ids", col.names = F)
 ```
 
 Overall panel AF - Must execute in terminal
@@ -138,7 +138,7 @@ When filtered for participants in the panel: PR;NS=366;AF=0.568306;MAF=0.431694;
 
 AFR AF - Must execute in terminal
 ```{bash, eval = F}
-bcftools view -S aux/afr_1KG.ids genomes/hp.vcf -Ou | \
+bcftools view -S aux_files/afr_1KG.ids genomes/hp.vcf -Ou | \
     bcftools +fill-tags - -- -t AF,MAF,AC,NS | \
     grep -v "##" | cut -f1-8
 ```
@@ -150,7 +150,7 @@ PR;NS=97;AF=0.412371;MAF=0.412371;AC=80;AC_Het=46;AC_Hom=34;AN=194
 
 EUR AF
 ```{bash, eval = F}
-bcftools view -S ^aux/afr_1KG.ids genomes/hp.vcf -Ou | \
+bcftools view -S ^aux_files/afr_1KG.ids genomes/hp.vcf -Ou | \
     bcftools +fill-tags - -- -t AF,MAF,AC,NS | \
     grep -v "##" | cut -f1-8
 ```
@@ -164,11 +164,11 @@ PR;NS=269;AF=0.624535;MAF=0.375465;AC=336;AC_Het=132;AC_Hom=204;AN=538
 ## 1000G Freeze 9B 
 1000 Genomes WGS data available through TOPMed.
 ```{bash, eval = F}
-bcftools query -l /home/shared_data/samoa/wgs/extracted_freeze_9b/phased/1000G_freeze.9b.chr16.pass_only.phased.bcf > aux/freeze9b.ids
+bcftools query -l /home/shared_data/samoa/wgs/extracted_freeze_9b/phased/1000G_freeze.9b.chr16.pass_only.phased.bcf > aux_files/freeze9b.ids
 ```
 
 ```{r}
-freeze9b <- data.table::fread("aux/freeze9b.ids", header = F)
+freeze9b <- data.table::fread("aux_files/freeze9b.ids", header = F)
 dim(freeze9b)
 ```
 
@@ -179,11 +179,11 @@ length(mutual_ids)
 ```
 ```{r, eval = F}
 data.table::fwrite(as.data.frame(mutual_ids),
-                   "aux/mutual_1KG.ids", col.names = F)
+                   "aux_files/mutual_1KG.ids", col.names = F)
 ```
 
 ```{bash}
-wc -l aux/mutual_1KG.ids
+wc -l aux_files/mutual_1KG.ids
 ```
 
 
