@@ -5,9 +5,8 @@ set -veuo pipefail
 ## AUTHOR: LAUREN SPOR
 ## DATE RAN: June 9, 2026
 
-## Goal: merge imputed genotypes together, then with typed genos for 3119 Samoans
-
-
+## Goal: merge imputed participants together, then with HP-typed participants
+## We will use this data for association testing later.
 
 WGS=impute/wgs1186/wgs_imputed.vcf.gz
 ARRAY=impute/array1834/imputed.vcf.gz
@@ -40,5 +39,5 @@ bcftools merge $INT $IMPUTED -Ou | \
       -- -t AF,MAF,AC,AC_Hom,AC_Het,NS
         
 
-# see total HP AF
+# see the overall HP2 AF
 bcftools view -r chr16:72057479 $ALL | grep -v "##" | cut -f1-8
