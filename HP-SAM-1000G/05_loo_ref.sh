@@ -78,5 +78,5 @@ echo Done creating reference panel files
 
 
 ## Execute imputation scripts
-sbatch 04_loo_imp_wgs.sh $ID
-sbatch 05_loo_imp_array.sh $ID
+sbatch 06_loo_imp_wgs.sh $ID
+sbatch 07_loo_imp_array.sh $ID
