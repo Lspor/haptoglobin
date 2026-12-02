@@ -15,10 +15,13 @@ haptoglobin
 │   ├── 03_impute_wgs.sh
 │   └── 04_impute_affy_1285.sh
 └── HP-SAM-1000G
-    ├── 01_.Rmd
-    ├── 02_.sh
-    ├── 03_.sh
-    └── 04_.sh
+    ├── 01_hp_sam_1000G.Rmd
+    ├── 02_create_sam_ref_panel.sh
+    ├── 03_impute_wgs1186.sh
+    ├── 04_impute_array1834.sh
+    ├── 05_loo_ref.sh
+    ├── 06_loo_imp_wgs.sh
+    └── 07_loo_imp_array.sh
 ```
 
 ## Necessary Software
