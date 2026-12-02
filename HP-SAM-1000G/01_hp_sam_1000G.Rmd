@@ -125,6 +125,7 @@ Phased versions have the prefix genomes/ref_panel/sam_1kg_phased
 
 ## Impute genotypes
 Scripts: 03_impute_wgs1186.sh and 04_impute_array1834.sh depending upon whether the participant has WGS data.
+After imputing, merge all three datasets together using 05_merge.sh (HP typed, WGS HP imputed, and array HP imputed). We will use this file for our association testing later on.
 
 # LOO: Leave-One-Out Testing
 
@@ -133,9 +134,9 @@ I want to see whether adding Samoan haplotypes improves imputation. So, we will 
 I hope to determine whether incorporating Samoan haplotypes improves imputation accuracy in the array data.
 
 ## LOO REF PANEL & Imputation
-script 05_loo_ref.sh will remove the LOO participant from the panel, remove any residual monomorphic vars (after removing them), and phase the panel again.
+script 06_loo_ref.sh will remove the LOO participant from the panel, remove any residual monomorphic vars (after removing them), and phase the panel again.
 
-Then, the script will execute imputation for wgs scaffold (06_loo_imp_wgs.sh) and array scaffold (07_loo_imp_array.sh)
+Then, the script will execute imputation for wgs scaffold (07_loo_imp_wgs.sh) and array scaffold (08_loo_imp_array.sh)
 
 ## Review results for HP imputation
 
