@@ -1,0 +1,202 @@
+---
+title: "hp_sam_1000G.Rmd"
+author: "Lauren Spor"
+date: "2026-12-02"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+Goal: Create the HP-SAM-1000G panel and use it to impute HP genotypes into non-typed Samoans.
+
+```{r}
+library(magrittr, include.only = c("%>%", "%<>%"))
+library(tidyverse)
+library(stringr)
+library(gaston)
+```
+
+
+# Prior Reference Panels
+
+1000G reference panels downloaded Dec 2025 from: 
+
+Boettger, L., Salem, R., Handsaker, R. et al. Recurring exon deletions in the HP (haptoglobin) gene contribute to lower blood cholesterol levels. Nat Genet 48, 359–366 (2016). https://doi.org/10.1038/ng.3510
+
+Of the 373 genotypes, we merged 366 of the genotypes with TOPMed 1000G data (needed for build hg38). The original files were in hg19 in .bgl files. The mutual IDs are at haptoglobin/HP-1000G/aux_files/mutual_1KG.ids.
+
+We created a vcf file with just the 1000G HP SV (n=373): haptoglobin/HP-1000G/genomes/hp.vcf
+That version has NS, AC, AF, vs the "hp_only.vcf" does not have any stats, just genotypes.
+
+Of the 373 HP genotypes, we have 366 in common with freeze 9b 1000G data (hp_filt.vcf.gz). We previously made a reference panel that merges the HP SV with SNVs in a 1Mb region around HP (no monomorphic variants), which was phased with Eagle: ~/imputation/hp/genomes/phased/wgs_1KG_HP_phased.* (local directory)
+
+Filtering for a 1Mb region did not change results but it does drastically reduce computational time. Removing monomorphic variants also reduces computational time.
+
+The scripts below contain some local paths to protected data which cannot be made available on GitHub (genotypes).
+
+# Create new reference panel, with Samoan haplotypes
+
+## HP genotypes to VCF
+
+### Convert raw genotypes to VCF format
+```{r}
+sam99 <- data.table::fread("genomes/sam_hp_99.csv") %>%  # local file; protected data
+  mutate(HP2 = case_when(
+   genotype == "Hp 1/1" ~ "0/0",
+   genotype == "Hp 1/2" ~ "0/1",
+   genotype == "Hp 2/2" ~ "1/1"
+  )) %>% 
+  select(subject, HP2) %>% 
+  t() %>% as.data.frame()
+names(sam99) <- sam99[1,]
+sam99 <- sam99[2,]
+sam99
+```
+
+```{r, eval = F}
+data.table::fwrite(sam99, "aux/hp_sam99.geno",
+                   col.names = T, sep = "\t")
+```
+
+### Add header
+Paste variant info with genotypes. 
+```
+#CHROM	POS	ID	REF	ALT	QUAL	FILTER	INFO	FORMAT
+chr16	72057479	HP	HP1	HP2	.	.	PR	GT
+```
+```{bash, eval = F}
+paste ../hp/aux/hp_var_info.txt aux/hp_sam99.geno > genomes/hp_sam99.vcf
+```
+
+Then, I manually added the header below to the file.
+```
+##fileformat=VCFv4.2
+##FILTER=<ID=PASS,Description="All filters passed">
+##fileDate=202605148
+##contig=<ID=chr16,length=72057480>
+##INFO=<ID=PR,Number=0,Type=Flag,Description="Provisional reference allele, may not be based on real reference genome">
+##FORMAT=<ID=GT,Number=1,Type=String,Description="Genotype">
+```
+
+Compress and index
+```{bash, eval = F}
+bcftools view genomes/hp_sam99.vcf \
+    -Oz -o genomes/hp_sam99.vcf.gz --write-index=tbi
+```
+
+
+Create ID lists
+
+Samoan subject ids
+```{bash, eval = F}
+bcftools query -l genomes/hp_sam99.vcf > aux/hp_sam99.ids
+```
+
+Reheader sample > subject ID
+```{r}
+sam_1285 <- data.table::fread("~/imputation/samoa/snv/ref_panel/aux/snv_reheader.ids",
+                              header = F) %>% 
+  rename(sample = V1, subject = V2)
+sam_1285
+
+sam_99_ids <- data.table::fread("aux/hp_sam99.ids",
+                                header = F) %>% 
+  rename(subject = V1) %>% 
+  left_join(sam_1285, join_by(subject)) %>% 
+  select(sample, subject)
+sam_99_ids
+```
+
+```{r}
+data.table::fwrite(sam_99_ids, file = "aux/reheader.ids",
+                   col.names = F, sep = "\t")
+data.table::fwrite(sam_99_ids[,1], file = "aux/sample.ids",
+                   col.names = F, sep = "\t")
+```
+
+
+## Create new panel
+Script: 02_create_sam_ref_panel.sh
+
+We created merged reference panels as genomes/ref_panel/sam_1kg.vcf.gz (and bcf.gz)
+Phased versions have the prefix genomes/ref_panel/sam_1kg_phased
+
+
+# LOO: Leave-One-Out Testing
+
+I want to see whether adding Samoan haplotypes improves imputation. So, we will perform LOO 99 times (once for each Samoan with known HP genotypes), with both WGS & affy scaffolds.
+
+I hope to determine whether incorporating Samoan haplotypes improves imputation accuracy in the array data.
+
+## LOO REF PANEL & Imputation
+script 03_loo_ref.sh will remove the LOO participant from the panel, remove any residual monomorphic vars (after removing them), and phase the panel again.
+
+Then, the script will execute imputation for wgs scaffold (04_loo_imp_wgs.sh) and array scaffold (05_loo_imp_array.sh)
+
+## Review results for HP imputation
+
+Written with the help of Claude:
+```{bash}
+for ID in $(cat aux/hp_sam99.ids); do
+    ARRAY=$(bcftools view -r chr16:72057479 loo/$ID/array/imputed_$ID.vcf.gz \
+             | grep -v "#" | cut -f10)
+    WGS=$(bcftools view -r chr16:72057479 loo/$ID/wgs/imputed_$ID.vcf.gz \
+             | grep -v "#" | cut -f10)
+    echo -e "$ID\t$WGS\t$ARRAY"
+done > loo/loo_imp_geno.txt
+```
+
+```{r}
+loo99 <- data.table::fread("loo/loo_imp_geno.txt",
+                   header = F, sep = "\t") %>% 
+  rename(subject = V1, wgs_imp = V2, array_imp = V3)
+loo99
+```
+
+## Compare imputed results to actual genotypes
+
+Load our actual genotypes again:
+```{r}
+sam99 <- data.table::fread("aux/hp_sam99.geno",
+                   header = T, sep = "\t") %>% 
+  pivot_longer(cols = everything()) %>% 
+  rename(subject = name, pcr = value)
+sam99
+```
+
+Merge the data, then assess concordance.
+```{r}
+comp99 <- sam99 %>% 
+  left_join(loo99, by = "subject") %>% 
+  
+  ## split geno from dosage, then check concordance (WGS)
+  mutate(wgs_imp_gt = str_split_i(wgs_imp, ":", 1)) %>% 
+  mutate(wgs_conc = case_when(
+    pcr == "0/0" & wgs_imp_gt == "0|0" ~ T,
+    pcr == "0/1" & (wgs_imp_gt == "0|1" | wgs_imp_gt == "1|0") ~ T,
+    pcr == "1/1" & wgs_imp_gt == "1|1" ~ T,
+    .default = F
+  )) %>% 
+  
+  ## do again for array
+  mutate(array_imp_gt = str_split_i(array_imp, ":", 1)) %>% 
+  mutate(array_conc = case_when(
+    pcr == "0/0" & array_imp_gt == "0|0" ~ T,
+    pcr == "0/1" & (array_imp_gt == "0|1" | array_imp_gt == "1|0") ~ T,
+    pcr == "1/1" & array_imp_gt == "1|1" ~ T,
+    .default = F
+  ))
+comp99
+
+any(comp99$wgs_conc==F)
+any(comp99$array_conc==F)
+table(comp99$array_conc)
+
+comp99[comp99$array_conc==F,]
+```
+
+
+All of the WGS imputed genotypes were correct, but not all of the array ones were. However, the accuracy increased dramatically. Previously, without Samoan haplotypes, we only imputed 54/99 genotypes correctly. With the new panels, we imputed 93/99 correctly. Additionally, it no longer over-imputes the HP2 allele and does not incorrectly impute anyone as HP2/HP2. Sometimes the WGS and array HP1/HP2 genotypes are phased differently though.
+
