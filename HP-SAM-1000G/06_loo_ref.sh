@@ -1,6 +1,6 @@
 #!/bin/bash
 
-#SBATCH --array=3-99%20
+#SBATCH --array=1-99%20
 
 set -veuo pipefail
 
