@@ -27,10 +27,10 @@ haptoglobin
 │   └── 08_loo_imp_array.sh
 └── Association
     ├── 01_association.Rmd
-    ├──
-    ├──
-    ├──
-    └── 
+    ├── 02_lmm.sh
+    ├── 03_lmm.R
+    ├── 04_glm.sh
+    └── 05_glm.R
 ```
 
 ## Necessary Software
