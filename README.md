@@ -47,7 +47,7 @@ Upon publication, the HP-SAM-1000G panel will be made available on dbGaP.
 
 ### Genomes
 WGS data for 1,285 Samoans is available on [dbGaP](https://www.ncbi.nlm.nih.gov/projects/gap/cgi-bin/study.cgi?study_id=phs000972.v6.p1).
-Array data for 3,119 Samoans is also available on [dbGaP](https://www.ncbi.nlm.nih.gov/projects/gap/cgi-bin/study.cgi?study_id=phs000914.v1.p1).
+Array and phenotype data for 3,119 Samoans is also available on [dbGaP](https://www.ncbi.nlm.nih.gov/projects/gap/cgi-bin/study.cgi?study_id=phs000914.v1.p1).
 
 HP genotypes for 1000G participants are publicly available in the supplementary materials of a [Boettger et al. (2016) article](https://doi.org/10.1038/ng.3510). 
 Freeze 9b WGS for 1000G participants are available through TOPMed.
