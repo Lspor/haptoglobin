@@ -19,9 +19,10 @@ haptoglobin
     ├── 02_create_sam_ref_panel.sh
     ├── 03_impute_wgs1186.sh
     ├── 04_impute_array1834.sh
-    ├── 05_loo_ref.sh
-    ├── 06_loo_imp_wgs.sh
-    └── 07_loo_imp_array.sh
+    ├── 05_merge.sh
+    ├── 06_loo_ref.sh
+    ├── 07_loo_imp_wgs.sh
+    └── 08_loo_imp_array.sh
 ```
 
 ## Necessary Software
