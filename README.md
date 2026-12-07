@@ -9,8 +9,12 @@ Copyright 2026, University of Pittsburgh. All Rights Reserved. License: [GPL-2](
 ## Directory
 ```
 haptoglobin
-├── LICENSE
-├── README.md
+├── Association
+│   ├── 01_association.Rmd
+│   ├── 02_lmm.sh
+│   ├── 03_lmm.R
+│   ├── 04_glmm.sh
+│   └── 05_glmm.R
 ├── HP-1000G
 │   ├── 01_hp_1000G.Rmd
 │   ├── 02_create_ref_panel.sh
@@ -25,12 +29,8 @@ haptoglobin
 │   ├── 06_loo_ref.sh
 │   ├── 07_loo_imp_wgs.sh
 │   └── 08_loo_imp_array.sh
-└── Association
-    ├── 01_association.Rmd
-    ├── 02_lmm.sh
-    ├── 03_lmm.R
-    ├── 04_glmm.sh
-    └── 05_glmm.R
+├── LICENSE
+└── README.md
 ```
 
 ## Necessary Software
