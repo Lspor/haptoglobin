@@ -29,8 +29,8 @@ haptoglobin
     ├── 01_association.Rmd
     ├── 02_lmm.sh
     ├── 03_lmm.R
-    ├── 04_glm.sh
-    └── 05_glm.R
+    ├── 04_glmm.sh
+    └── 05_glmm.R
 ```
 
 ## Necessary Software
