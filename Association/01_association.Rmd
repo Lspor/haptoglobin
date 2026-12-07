@@ -139,11 +139,11 @@ gtsave(final_table, "numerical_summary.docx")
 
 
 ## Association Testing
-Run 02_lmm.sh & 04_glm.sh, which run lmm.R and glm.R, respectively, for different traits in parallel.
+Run 02_lmm.sh & 04_glmm.sh, which run 03_lmm.R and 05_glmm.R, respectively, for different traits in parallel.
 
 For quantitative traits (glucose, HDL, LDL, total cholesterol, & triglycerides), I ran additive & recessive models, each with an INT version, a BMI version, and an INT & BMI version (8 models per trait), with 02_lmm.sh.
 
-For T2D, I ran an additive & recessive version, with and without BMI (4 models), with 04_glm.sh.
+For T2D, I ran an additive & recessive version, with and without BMI (4 models), with 04_glmm.sh.
 
 ### Quantitative Traits
 
