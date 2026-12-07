@@ -1,0 +1,308 @@
+---
+title: "assoc.Rmd"
+author: "Lauren Spor"
+date: "2026-12-02"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+```{r, message=F}
+library(magrittr, include.only = c("%>%", "%<>%"))
+library(tidyverse)
+library(stringr)
+library(coxme)
+library(ggforce)
+library(purrr)
+library(gt)
+library(ggtext)
+```
+
+# Intro
+
+Goal: Run Association testing between HP & T2D & lipid traits
+
+
+## Create dataframe
+
+```{r}
+# for privacy, the participant's ID is not publicly available
+hp0_id <- data.table::fread("hp0.id", header = F)[[1]]
+```
+
+
+```{r}
+hp_genos <- data.table::fread("../impute/merge/hp_genos_vcf.txt") %>% 
+  select(!c(`#CHROM`, POS, ID, REF, ALT, QUAL, FILTER, INFO, FORMAT)) %>% 
+  pivot_longer(cols = everything(),
+               names_to = "IID",
+               values_to = "GT_DS") %>% 
+  mutate(geno = str_split_i(GT_DS, ":", 1)) %>% 
+  mutate(dose = str_split_i(GT_DS, ":", 2)) %>% 
+  mutate(hp = case_when(
+    IID == hp0_id ~ "HP 0/1",
+    geno == "0|0" ~ "HP 1/1",
+    geno == "0|1" | geno == "1|0" ~ "HP 1/2",
+    geno == "1|1" ~ "HP 2/2"
+  ),
+    dose = ifelse(IID == hp0_id, NA, dose))
+hp_genos
+table(hp_genos$hp)
+```
+
+Merge cardiometabolic data with HP genotypes
+```{r}
+load("~/gwas/pheno/cardiometabolic_pheno.RData")
+affy <- all_cohorts %>% 
+  inner_join(hp_genos, by = "IID") %>% 
+  filter(IID != hp0_id) %>%
+  mutate(hp_add = case_when(
+    hp == "HP 1/1" ~ 0,
+    hp == "HP 1/2" ~ 1,
+    hp == "HP 2/2" ~ 2),
+    hp = as.factor(hp),
+    dose = as.numeric(ifelse(dose == ".", hp_add, dose)),
+    hp_rec = ifelse(hp_add == 2, 1, 0),
+    hp_dom = ifelse(hp_add == 0, 0, 1)) 
+affy
+```
+
+```{r, eval = F}
+data.table::fwrite(affy, "pheno.csv", col.names = T)
+```
+
+
+```{r}
+affy <- data.table::fread("pheno.csv", header = T)
+affy
+```
+
+## Summary stats
+
+Claude code
+```{r}
+traits <- c("age", "bmi", "glucose", "hdl", "ldl", "chol", "tri")
+df_long <- affy %>%
+  mutate(hp = factor(hp, levels = c("HP 1/1", "HP 1/2", "HP 2/2"))) %>%
+  select(all_of(traits), "hp") %>%
+  pivot_longer(cols = all_of(traits), names_to = "trait", values_to = "value") %>%
+  filter(!is.na(value))
+df_long
+
+by_geno <- df_long %>% 
+  group_by(trait, hp) %>% 
+  summarize(mean = mean(value), sd = sd(value), .groups = "drop") %>% 
+  mutate(stat = sprintf("%.2f \u00B1 %.2f", mean, sd)) %>% 
+  select(trait, hp, stat)
+by_geno
+
+total <- df_long %>% 
+  group_by(trait) %>% 
+  summarize(mean = mean(value), sd = sd(value), .groups = "drop") %>% 
+  mutate(hp = "Total",
+    stat = sprintf("%.2f \u00B1 %.2f", mean, sd)) %>% 
+  select(trait, hp, stat)
+total
+
+final_table <- bind_rows(by_geno, total) %>% 
+  pivot_wider(names_from = hp, values_from = stat) %>% 
+  arrange(match(trait, traits))
+final_table
+```
+
+```{r}
+final_table %<>% 
+  mutate(trait = case_when(
+    trait == "age" ~ "Age (years)",
+    trait == "bmi" ~ "BMI (kg/m\u00B2)",
+    trait == "glucose" ~ "Glucose (mg/dL)",
+    trait == "hdl" ~ "HDL-C (mg/dL)",
+    trait == "ldl" ~ "LDL-C (mg/dL)",
+    trait == "chol" ~ "Total Cholesterol (mg/dL)",
+    trait == "tri" ~ "Triglycerides (mg/dL)"
+  )) %>% 
+  gt() %>% 
+  cols_label(
+    trait = "Trait / Covariate",
+    "HP 1/1" = md("*Hp*¹/*Hp*¹"),
+    "HP 1/2" = md("*Hp*¹/*Hp*²"),
+    "HP 2/2" = md("*Hp*²/*Hp*²")
+  )
+final_table
+```
+
+```{r}
+gtsave(final_table, "numerical_summary.docx")
+```
+
+
+## Association Testing
+Run lmm.sh & glm.sh, which run lmm.R and glm.R, respectively, for different traits in parallel.
+
+For quantitative traits (glucose, HDL, LDL, total cholesterol, & triglycerides), I ran additive & recessive models, each with an INT version, a BMI version, and an INT & BMI version (8 models per trait), with lmm.sh.
+
+For T2D, I ran an additive & recessive version, with and without BMI (4 models), with glm.sh.
+
+### Quantitative Traits
+
+First, update the triglyercides results for base models:
+```{r}
+tri <- data.table::fread("log_tri_results.csv")
+tri
+
+tri %<>% 
+  mutate(
+    B = ifelse(INT == F, exp(B), B),
+    L_CI = ifelse(INT == F, exp(L_CI), L_CI),
+    U_CI = ifelse(INT == F, exp(U_CI), U_CI))
+```
+
+```{r}
+data.table::fwrite(tri, "tri_results.csv", sep = ",", col.names = T)
+```
+
+Next, merge quantitative trait results into one table.
+```{r}
+traits <- c("glucose", "hdl", "ldl", "chol", "tri")
+files <- paste0(traits, "_results.csv")
+
+quant <- files %>% 
+  map_dfr(data.table::fread) %>% 
+  mutate(Trait = case_when(
+            Trait == "glucose" ~ "Glucose",
+            Trait == "hdl" ~ "HDL-C",
+            Trait == "ldl" ~ "LDL-C",
+            Trait == "chol" ~ "Total Cholesterol",
+            Trait == "log_tri" ~ "Triglycerides",
+            .default = Trait),
+         Model = ifelse(Model == "dose", "Additive", "Recessive"),
+         est   = sprintf("%.2f (%.2f, %.2f)", B, L_CI, U_CI)) # Claude suggestion
+quant
+```
+
+```{r}
+data.table::fwrite(quant, "results_quant.csv", sep = ",", col.names = T)
+```
+
+
+Claude's suggested code for formatting
+```{r}
+fmt_p <- function(p) ifelse(p < 0.001, formatC(p, format = "e", digits = 1),
+                            sprintf("%.3f", p))
+```
+
+Reformat table
+```{r}
+my_tbl <- quant %>% 
+  mutate(Scale = ifelse(INT == T, 
+                        "Rank-based inverse normalized", "Original scale"),
+         BMI_covariate = ifelse(BMI_adj == T, "BMI-adjusted", "Base"),
+         p = fmt_p(p_value)
+         ) %>% 
+  select(Trait, n, Model, Scale, BMI_covariate, est, p) %>% 
+  pivot_wider(names_from = "BMI_covariate", values_from = c(n, est, p),
+              names_glue = "{BMI_covariate}_{.value}") %>% 
+  gt::gt(groupname_col = "Scale", rowname_col = "Trait") %>% 
+  tab_spanner(label = "Base", columns = starts_with("Base_")) %>% 
+  tab_spanner(label = "BMI-adjusted", columns = starts_with("BMI-Adjusted")) %>% 
+  fmt_number(columns = ends_with("_n"), decimals = 0, use_seps = TRUE) %>% 
+  cols_label(
+    ends_with("_n") ~ "n",
+    ends_with("_p") ~ "p",
+    ends_with("_est") ~ "Effect (95% CI)"
+  ) 
+
+my_tbl
+```
+
+```{r}
+gtsave(my_tbl, "quant_table.docx")
+```
+
+
+### T2D
+
+Load diabetes results.
+```{r}
+diab <- data.table::fread("t2d_results.csv")
+diab_fmt <- diab %>% 
+  mutate(Trait = "Type 2 Diabetes",
+        Model = ifelse(Model == "dose", "Additive", "Recessive"),
+        est   = sprintf("%.2f (%.2f, %.2f)", OR, L_CI, U_CI),
+        BMI_covariate = ifelse(BMI_adj == T, "BMI-adjusted", "Base"),
+        p = fmt_p(p_value),
+        N = sprintf("%s / %s", n_case, format(n_ctrl, big.mark = ","))) %>% 
+  rename(Cases = n_case, Controls = n_ctrl) %>% 
+  select(Trait, N, Model, est, BMI_covariate, p) %>% 
+  pivot_wider(names_from = "BMI_covariate", values_from = c(N, est, p),
+              names_glue = "{BMI_covariate}_{.value}") %>% 
+  gt(groupname_col = "Scale") %>% 
+  tab_spanner(label = "Base", columns = starts_with("Base_")) %>% 
+  tab_spanner(label = "BMI-adjusted", columns = starts_with("BMI-Adjusted")) %>% 
+  cols_label(
+    ends_with("_n") ~ "n",
+    ends_with("_p") ~ "p",
+    ends_with("_est") ~ "Effect (95% CI)"
+  ) 
+diab_fmt
+```
+
+```{r}
+gtsave(diab_fmt, "t2d_table.docx")
+```
+
+### Combine
+Combine quantitative trait and T2D results into a single table.
+```{r}
+fmt_n <- function(x) format(x, big.mark = ",", trim = TRUE)
+```
+
+```{r}
+quant_c <- quant %>% 
+  mutate(Scale = ifelse(INT == T, 
+                        "Quantitative traits, rank-normalized",
+                        "Quantitative traits, original scale"),
+         BMI_covariate = ifelse(BMI_adj == T, "BMI-adjusted", "Base"),
+         p = fmt_p(p_value),
+         n = fmt_n(n)
+         ) %>% 
+  select(Trait, n, Model, Scale, BMI_covariate, est, p)
+
+
+diab_c <- diab %>% 
+  mutate(Scale = "Binary traits",
+        Trait = "T2D",
+        Model = ifelse(Model == "dose", "Additive", "Recessive"),
+        est   = sprintf("%.2f (%.2f, %.2f)", OR, L_CI, U_CI),
+        BMI_covariate = ifelse(BMI_adj == T, "BMI-adjusted", "Base"),
+        p = fmt_p(p_value),
+        n = paste0(fmt_n(n_case), " / ", fmt_n(n_ctrl))) %>%
+  select(Trait, n, Model, Scale, BMI_covariate, est, p)
+
+combo <- bind_rows(quant_c, diab_c) %>% 
+  pivot_wider(names_from = "BMI_covariate", values_from = c(n, est, p),
+              names_glue = "{BMI_covariate}_{.value}") %>% 
+  gt::gt(groupname_col = "Scale", rowname_col = "Trait") %>%
+  tab_spanner(label = "Base", columns = starts_with("Base_")) %>%
+  tab_spanner(label = "BMI-adjusted", columns = starts_with("BMI-Adjusted")) %>% 
+  cols_label(
+    ends_with("_n") ~ "n‡",
+    ends_with("_est") ~ "Effect (95% CI)§",
+    ends_with("_p") ~ "p"
+  ) %>% 
+  tab_footnote("† Additive models use Hp2 dosage (range: 0–2), whereas recessive models compare the Hp2/Hp2 genotype to Hp1/Hp1 and Hp1/Hp2 genotypes.") %>% 
+  tab_footnote("‡ For T2D, n = cases / controls.") %>% 
+  tab_footnote("§ Estimates are β coefficients for quantitative traits and odds ratios for T2D.
+               Triglycerides were log-transformed prior to association testing; we exponentiated the β and CI values in the “original scale” models to derive ratios of geometric means.") %>% 
+  tab_footnote("Statistically significant results are in bold (p < 0.00625 for quantitative traits; p < 0.0125 for binary traits).")
+
+combo
+```
+
+```{r}
+gtsave(combo, "combo_table.docx")
+```
+
+
