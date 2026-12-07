@@ -19,7 +19,7 @@ rm -f "${TRAIT}_results.csv"
 for MODEL in dose hp_rec; do
   for INT in F T; do
     for BMI in F T; do
-      Rscript lmm.R "$TRAIT" "$MODEL" "$INT" "$BMI"
+      Rscript 03_lmm.R "$TRAIT" "$MODEL" "$INT" "$BMI"
     done
   done
 done
