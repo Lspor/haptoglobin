@@ -16,7 +16,7 @@ cat("Trait:", trait, "|Model:", model_type, "|BMI:", bmi_adj, "\n")
 
 # format function
 # kinship varlist MUST be in a matrix format
-glm <- function(df, pheno, kinship, model_type, bmi_adj){
+glmm <- function(df, pheno, kinship, model_type, bmi_adj){
   
   # create formula
   covars <- "age_c + age2 + sex + sex_age + sex_age2 + PC1 + PC2 + PC3 + PC4"
@@ -61,7 +61,7 @@ n_case <- sum(filt_df[[trait]] == 1)
 n_ctrl <- sum(filt_df[[trait]] == 0)
 
 # run regression
-my_model <- glm(filt_df, "t2d", kinship, model_type, bmi_adj)
+my_model <- glmm(filt_df, "t2d", kinship, model_type, bmi_adj)
 
 summary(my_model)
 
