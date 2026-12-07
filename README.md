@@ -1,6 +1,8 @@
 # Haptoglobin
 Haptoglobin structural variant reference panel and imputation pipeline.
 
+Preprint available on medRxiv soon.
+
 ## Copyright information
 Copyright 2026, University of Pittsburgh. All Rights Reserved. License: [GPL-2](https://www.gnu.org/licenses/old-licenses/gpl-2.0.en.html)
 
@@ -40,6 +42,8 @@ haptoglobin
 - [GenotypeHarmonizer v1.4.28](https://github.com/molgenis/systemsgenetics/wiki/Genotype-Harmonizer)
 
 ## Data
+
+Upon publication, the HP-SAM-1000G panel will be made available on dbGaP.
 
 ### Genomes
 WGS data for 1,285 Samoans is available on [dbGaP](https://www.ncbi.nlm.nih.gov/projects/gap/cgi-bin/study.cgi?study_id=phs000972.v6.p1).
